@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crossover Italia Edition</title>
+<meta name="claude:search" content="Crossover Italia Edition: pagina per organizzare un Secret Santa (Babbo Natale segreto): si inseriscono i partecipanti, si fa l'estrazione e si ottiene un link personale per ciascuno. Ogni persona apre il proprio link, gira una slot machine di nomi e scopre solo a chi deve fare il regalo. Stile natalizio rosso, verde abete e oro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festoso ma ordinato, come un biglietto di auguri ben stampato
+   IDEA: un'estrazione da un cappello / biglietti piegati, ognuno col suo nome
+   PICTURE: per chi riceve il link, un pacco regalo grande da aprire con un tocco
+   COLOUR and TYPE: rosso Natale dominante, verde abete, oro; DM Serif Display + Outfit
+   LAYOUT: una colonna calma, il pacco al centro nella vista personale */
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ef,#0c2a20);--card:light-dark(#fff,#123629);--ink:light-dark(#1d1a17,#f5efe6);--mute:light-dark(#6b625a,#b7c7bd);--red:#b3122e;--pine:#0f3d2e;--gold:#e9b949;--line:light-dark(#e8dfd3,#22503f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(5vw,16px)}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:0;cursor:pointer;padding:0 18px;font-weight:500}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--red);color:#fff;padding:clamp(28px,5vw,56px) 0 clamp(36px,6vw,64px);position:relative;overflow:hidden}
+.top h1{font-size:clamp(34px,7vw,52px)}
+.top p{margin:10px 0 0;max-width:34em;opacity:.92}
+.flakes{position:absolute;inset:0;pointer-events:none;opacity:.18}
+</style>
+<header class="top">
+  <svg class="flakes" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><g id="f" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M0-10V10M-9-5 9 5M-9 5 9-5"/></g></defs>
+    <use href="#f" x="330" y="40"/><use href="#f" x="370" y="120" transform="scale(1)"/><use href="#f" x="280" y="150"/><use href="#f" x="40" y="170"/><use href="#f" x="200" y="30"/><use href="#f" x="140" y="120"/>
+  </svg>
+  <div class="wrap">
+    <h1 id="title">Crossover Italia Edition</h1>
+    <p id="sub">Inserisci i partecipanti e fai l'estrazione: ognuno riceve un link personale e scopre solo la persona a cui fare il regalo.</p>
+  </div>
+</header>
+
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);margin-top:-28px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.panel+.panel{margin-top:18px}
+.panel h2{font-size:26px;margin-bottom:6px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 14px}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+input[type=text],input[type=date]{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.add{display:flex;gap:8px}.add input{flex:1}
+.pri{background:var(--red);color:#fff}.sec{background:var(--pine);color:#fff}.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding:0;list-style:none}
+.chips li{display:flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px}
+.chips button{min-height:34px;min-width:34px;padding:0;background:transparent;color:var(--mute);border-radius:999px}
+.empty{color:var(--mute);font-size:14px;margin:12px 0 0}
+.go{width:100%;margin-top:20px;font-size:18px;min-height:54px}
+.err{color:var(--red);font-weight:500;margin:10px 0 0}
+</style>
+<main class="wrap" id="org">
+  <section class="panel">
+    <h2>Chi partecipa</h2>
+    <p class="hint">Aggiungi un nome alla volta (premi Invio). Servono almeno 3 persone.</p>
+    <form class="add" id="addForm">
+      <input type="text" id="nameIn" placeholder="Nome" autocomplete="off" maxlength="40" aria-label="Nome partecipante">
+      <button class="sec" type="submit">Aggiungi</button>
+    </form>
+    <ul class="chips" id="people"></ul>
+    <p class="empty" id="noPeople">Ancora nessun partecipante.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Coppie da evitare</h2>
+    <p class="hint">Facoltativo: chi non deve pescare chi (es. fidanzati, conviventi). Vale in entrambe le direzioni.</p>
+    <div class="row">
+      <div><label for="exA">Persona</label><select id="exA"></select></div>
+      <div><label for="exB">non pesca</label><select id="exB"></select></div>
+    </div>
+    <button class="ghost" id="exAdd" type="button" style="margin-top:10px">Aggiungi esclusione</button>
+    <ul class="chips" id="excl"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Dettagli</h2>
+    <div class="row">
+      <div><label for="ev">Nome evento</label><input type="text" id="ev" placeholder="Crossover Italia Edition" maxlength="60"></div>
+      <div><label for="bud">Budget</label><input type="text" id="bud" placeholder="20 €" maxlength="20"></div>
+      <div><label for="dt">Scambio regali</label><input type="date" id="dt"></div>
+    </div>
+    <button class="pri go" id="draw" type="button">Fai l'estrazione</button>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+</main>
+<style>
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+</style>
+
+<style>
+.res{list-style:none;padding:0;margin:0}
+.res li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.res li:first-child{border-top:0}
+.res .n{flex:1 1 140px;font-weight:700;font-size:18px}
+.res a,.res button{min-height:40px;font-size:15px}
+.wa{display:inline-flex;align-items:center;border-radius:12px;padding:0 14px;background:#1f8a4c;color:#fff;text-decoration:none;font-weight:500}
+.done{color:#1f8a4c;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.peek{margin-top:16px;font-size:14px;color:var(--mute)}
+.peek summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);font:14px/1.4 Outfit,sans-serif}
+</style>
+<main class="wrap hidden" id="out">
+  <section class="panel">
+    <h2>Estrazione fatta</h2>
+    <p class="hint">Manda a ciascuno il suo link: aprendolo vedrà solo il proprio abbinamento. Non aprire i link degli altri se vuoi restare all'oscuro anche tu.</p>
+    <ul class="res" id="res"></ul>
+    <p class="hint hidden" id="fallbackHint" style="margin-top:12px">Copia non riuscita: seleziona il testo qui sotto e copialo a mano.</p>
+    <textarea class="hidden" id="fallback" readonly></textarea>
+    <div class="actions">
+      <button class="sec" id="copyAll" type="button">Copia tutti i messaggi</button>
+      <button class="ghost" id="redo" type="button">Rifai l'estrazione</button>
+      <button class="ghost" id="back" type="button">Modifica partecipanti</button>
+    </div>
+    <details class="peek"><summary>Mostra tutti gli abbinamenti (spoiler per l'organizzatore)</summary><ul id="pairs"></ul></details>
+  </section>
+</main>
+
+<style>
+.me{text-align:center;padding:clamp(24px,5vw,48px) 0 56px}
+.me h2{font-size:clamp(30px,6vw,44px)}
+.slot{margin:24px auto 10px;width:min(340px,86vw);background:var(--red);border-radius:22px;padding:14px;box-shadow:0 14px 30px rgba(0,0,0,.18),inset 0 -6px 0 rgba(0,0,0,.18)}
+.win{position:relative;height:96px;overflow:hidden;border-radius:12px;background:#fff;border:4px solid var(--gold)}
+.win::before,.win::after{content:"";position:absolute;left:0;right:0;height:28px;z-index:2;pointer-events:none}
+.win::before{top:0;background:linear-gradient(#fff,rgba(255,255,255,0))}.win::after{bottom:0;background:linear-gradient(rgba(255,255,255,0),#fff)}
+.reel{list-style:none;margin:0;padding:0;will-change:transform}
+.reel li{height:88px;display:flex;align-items:center;justify-content:center;font:28px/1 "DM Serif Display",Georgia,serif;color:#1d1a17;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spin{width:100%;margin-top:14px;min-height:54px;font-size:20px;font-weight:700;background:var(--gold);color:#3a2600;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.spin:active{transform:translateY(2px)}
+.spin:disabled{opacity:.6;cursor:default}
+.reveal{opacity:0;transform:translateY(10px);transition:.5s}
+.reveal.on{opacity:1;transform:none}
+.flash{animation:fl .5s 3}@keyframes fl{50%{background:#fff3cf}}
+.to{font-family:"DM Serif Display",Georgia,serif;font-size:clamp(40px,10vw,64px);color:var(--red);line-height:1.05;margin:6px 0 14px;overflow-wrap:anywhere}
+:root[data-theme=dark] .to{color:var(--gold)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .to{color:var(--gold)}}
+.facts{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+.facts span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap}
+.tap{color:var(--mute);font-size:14px}
+</style>
+<main class="wrap hidden" id="mine">
+  <div class="me">
+    <h2 id="hello">Ciao!</h2>
+    <p class="tap" id="tap">Premi "Gira!" e scopri a chi farai il regalo.</p>
+    <div class="slot">
+      <div class="win" id="win"><ul class="reel" id="reel"><li>🎁</li></ul></div>
+      <button class="spin" id="spin" type="button">Gira!</button>
+    </div>
+    <div class="reveal" id="reveal">
+      <p style="margin:0">Farai il regalo a</p>
+      <p class="to" id="to"></p>
+      <div class="facts" id="facts"></div>
+      <p class="tap" style="margin-top:18px">Acqua in bocca: non dirlo a nessuno.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+{
+const BASE = "";
+const $ = id => document.getElementById(id);
+const K = "santa2026";
+let people = [], excl = [], last = null;
+const st = { get(){ try{ return JSON.parse(localStorage.getItem("ss-state")||"null") }catch(e){ return null } },
+  set(v){ try{ localStorage.setItem("ss-state", JSON.stringify(v)) }catch(e){} } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function enc(obj){
+  const b = new TextEncoder().encode(JSON.stringify(obj));
+  let h = "";
+  b.forEach((x,i) => h += (x ^ K.charCodeAt(i % K.length)).toString(16).padStart(2,"0"));
+  return "s" + h;
+}
+function dec(h){
+  try{
+    h = h.slice(1); const b = new Uint8Array(h.length/2);
+    for(let i=0;i<b.length;i++) b[i] = parseInt(h.substr(i*2,2),16) ^ K.charCodeAt(i % K.length);
+    return JSON.parse(new TextDecoder().decode(b));
+  }catch(e){ return null }
+}
+function fmtDate(d){
+  if(!d) return "";
+  const [y,m,g] = d.split("-").map(Number);
+  return new Date(y,m-1,g).toLocaleDateString("it-IT",{day:"numeric",month:"long"});
+}
+
+function save(){ st.set({people, excl, ev:$("ev").value, bud:$("bud").value, dt:$("dt").value}) }
+function render(){
+  $("people").innerHTML = people.map((p,i)=>`<li>${esc(p)}<button type="button" data-rm="${i}" aria-label="Rimuovi ${esc(p)}">✕</button></li>`).join("");
+  $("noPeople").classList.toggle("hidden", people.length>0);
+  const opts = people.map(p=>`<option>${esc(p)}</option>`).join("");
+  $("exA").innerHTML = opts; $("exB").innerHTML = opts;
+  if(people.length>1) $("exB").selectedIndex = 1;
+  excl = excl.filter(([a,b]) => people.includes(a) && people.includes(b));
+  $("excl").innerHTML = excl.map(([a,b],i)=>`<li>${esc(a)} ↔ ${esc(b)}<button type="button" data-rx="${i}" aria-label="Rimuovi esclusione">✕</button></li>`).join("");
+  save();
+}
+
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("nameIn").value.trim();
+  $("err").textContent = "";
+  if(!v) return;
+  if(people.some(p => p.toLowerCase() === v.toLowerCase())){ $("err").textContent = `"${v}" c'è già: usa un nome diverso (es. aggiungi l'iniziale del cognome).`; return }
+  people.push(v); $("nameIn").value = ""; render(); $("nameIn").focus();
+});
+$("people").addEventListener("click", e => { const i = e.target.closest("[data-rm]")?.dataset.rm; if(i!=null){ people.splice(+i,1); render() } });
+$("excl").addEventListener("click", e => { const i = e.target.closest("[data-rx]")?.dataset.rx; if(i!=null){ excl.splice(+i,1); render() } });
+$("exAdd").addEventListener("click", () => {
+  const a = $("exA").value, b = $("exB").value;
+  if(!a || !b || a===b) return;
+  if(!excl.some(([x,y]) => (x===a&&y===b)||(x===b&&y===a))) excl.push([a,b]);
+  render();
+});
+["ev","bud","dt"].forEach(id => $(id).addEventListener("input", save));
+
+function blocked(a,b){ return a===b || excl.some(([x,y]) => (x===a&&y===b)||(x===b&&y===a)) }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1); [a[i],a[j]]=[a[j],a[i]] } return a }
+function drawPairs(){
+  for(let t=0;t<20000;t++){
+    const r = shuffle(people);
+    if(people.every((p,i) => !blocked(p, r[i]))) return people.map((p,i)=>[p,r[i]]);
+  }
+  return null;
+}
+
+function linkFor(from,to){
+  const base = BASE || location.href.split("#")[0];
+  return base + "#" + enc({f:from,t:to,p:people.filter(x=>x!==from),e:$("ev").value.trim(),b:$("bud").value.trim(),d:$("dt").value});
+}
+function msgFor(from,to){
+  const ev = $("ev").value.trim() || "Crossover Italia Edition";
+  return `Ciao ${from}! 🎁 Estrazione fatta per "${ev}". Apri il tuo link personale per scoprire a chi farai il regalo (non aprire quelli degli altri!): ${linkFor(from,to)}`;
+}
+
+function doDraw(){
+  $("err").textContent = "";
+  if(people.length < 3){ $("err").textContent = "Servono almeno 3 partecipanti."; return }
+  const p = drawPairs();
+  if(!p){ $("err").textContent = "Con queste esclusioni non c'è un'estrazione possibile: togline qualcuna."; return }
+  last = p;
+  $("res").innerHTML = p.map(([f,t],i)=>`<li><span class="n">${esc(f)}</span>
+    <button class="ghost" type="button" data-cp="${i}">Copia link</button>
+    <a class="wa" href="https://wa.me/?text=${encodeURIComponent(msgFor(f,t))}" target="_blank" rel="noopener">WhatsApp</a>
+    <span class="done hidden" id="ok${i}">Copiato</span></li>`).join("");
+  $("pairs").innerHTML = p.map(([f,t])=>`<li>${esc(f)} → ${esc(t)}</li>`).join("");
+  $("fallback").classList.add("hidden"); $("fallbackHint").classList.add("hidden");
+  $("org").classList.add("hidden"); $("out").classList.remove("hidden");
+  $("sub").textContent = "Ognuno riceve il proprio link: nessuno vede gli abbinamenti degli altri.";
+  window.scrollTo(0,0);
+}
+async function copy(text, okEl){
+  try{ await navigator.clipboard.writeText(text); if(okEl){ okEl.classList.remove("hidden"); setTimeout(()=>okEl.classList.add("hidden"),1800) } }
+  catch(e){ $("fallback").value = text; $("fallback").classList.remove("hidden"); $("fallbackHint").classList.remove("hidden"); $("fallback").select() }
+}
+$("draw").addEventListener("click", doDraw);
+$("redo").addEventListener("click", doDraw);
+$("back").addEventListener("click", () => { $("out").classList.add("hidden"); $("org").classList.remove("hidden") });
+$("res").addEventListener("click", e => { const i = e.target.closest("[data-cp]")?.dataset.cp; if(i!=null){ const [f,t]=last[+i]; copy(msgFor(f,t), $("ok"+i)) } });
+$("copyAll").addEventListener("click", () => copy(last.map(([f,t]) => msgFor(f,t)).join("\n\n"), null));
+
+function route(){
+  const h = location.hash.slice(1);
+  const d = h.startsWith("s") ? dec(h) : null;
+  if(d && d.f && d.t){
+    $("org").classList.add("hidden"); $("out").classList.add("hidden"); $("mine").classList.remove("hidden");
+    $("title").textContent = d.e || "Crossover Italia Edition";
+    $("sub").textContent = "Il tuo abbinamento è solo per te.";
+    $("hello").textContent = `Ciao ${d.f}!`;
+    $("to").textContent = d.t;
+    const f = [];
+    if(d.b) f.push(`Budget: ${d.b}`);
+    if(d.d) f.push(`Scambio: ${fmtDate(d.d)}`);
+    $("facts").innerHTML = f.map(x=>`<span>${esc(x)}</span>`).join("");
+    cur = d;
+  } else {
+    $("mine").classList.add("hidden"); $("org").classList.remove("hidden");
+  }
+}
+let cur = null;
+$("spin").addEventListener("click", () => {
+  if(!cur) return;
+  const btn = $("spin"); btn.disabled = true; $("tap").classList.add("hidden");
+  const pool = (Array.isArray(cur.p) && cur.p.length ? cur.p : [cur.t]).filter(x => x !== cur.f);
+  const seq = ["🎁"];
+  for(let r=0;r<6;r++) seq.push(...shuffle(pool));
+  seq.push(...shuffle(pool).slice(0,2).filter(x=>x!==cur.t), cur.t);
+  const reel = $("reel");
+  reel.style.transition = "none"; reel.style.transform = "translateY(0)";
+  reel.innerHTML = seq.map(n => `<li>${esc(n)}</li>`).join("");
+  const step = reel.firstElementChild.offsetHeight;
+  const off = (seq.length-1)*step - ($("win").clientHeight - step)/2;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    reel.style.transition = reduce ? "none" : "transform 4.2s cubic-bezier(.12,.75,.15,1)";
+    reel.style.transform = `translateY(${-off}px)`;
+  }));
+  setTimeout(() => { $("win").classList.add("flash"); $("reveal").classList.add("on"); btn.textContent = "Estratto!" }, reduce ? 50 : 4300);
+});
+
+const s = st.get();
+if(s){ people = s.people||[]; excl = s.excl||[]; $("ev").value = s.ev||""; $("bud").value = s.bud||""; $("dt").value = s.dt||"" }
+render(); route();
+window.addEventListener("hashchange", route);
+}
+</script>
+</body>
+</html>
