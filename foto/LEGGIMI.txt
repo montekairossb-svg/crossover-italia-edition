@@ -1,0 +1,1 @@
+Foto dei partecipanti: un file per persona, nome in minuscolo senza accenti (es. nicolo.jpg, maria-rosa.jpg).
