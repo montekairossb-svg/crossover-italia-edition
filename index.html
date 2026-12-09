@@ -143,6 +143,18 @@ input[type=text],input[type=date],select{width:100%;min-height:46px;border:1px s
 .empty{color:var(--mute);font-size:14px;margin:12px 0 0}
 .go{width:100%;margin-top:20px;font-size:20px;min-height:58px}
 .err{color:#ff8a96;font-weight:500;margin:10px 0 0}
+.phl{list-style:none;margin:0 0 4px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:12px}
+.phl li{text-align:center;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phl button{display:block;width:72px;height:72px;margin:0 auto 4px;padding:0;border-radius:50%;background:#555 center/cover;border:3px dashed var(--gold);color:#fff;font:800 22px/1 "Baloo 2";position:relative}
+.phl button.has{border-style:solid}
+.phl .st{display:block;font-size:12px;color:var(--mute)}
+.phl .st.ok{color:#7be0a2}
+.tokd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute);font-size:14px}
+.cropper{width:min(100%,380px);background:#123a2c;border:1px solid var(--line);border-radius:24px;padding:20px;text-align:center}
+.cropper h2{font-size:24px;margin-bottom:10px}
+#cropCv{width:100%;max-width:300px;aspect-ratio:1;border-radius:16px;touch-action:none;cursor:grab;background:#000}
+#zoom{width:100%;margin:14px 0 4px;accent-color:var(--gold);min-height:32px}
+.cropper .actions{justify-content:center}
 .prev{width:min(70vw,260px);aspect-ratio:1;margin:8px auto 0;animation:idle 40s linear infinite;filter:drop-shadow(0 12px 20px rgba(0,0,0,.4))}
 @keyframes idle{to{transform:rotate(360deg)}}
 </style>
@@ -158,6 +170,25 @@ input[type=text],input[type=date],select{width:100%;min-height:46px;border:1px s
     <ul class="chips" id="people"></ul>
     <p class="empty" id="noPeople">Ancora nessun partecipante.</p>
   </section>
+  <section class="panel">
+    <h2>Foto</h2>
+    <p class="hint">Tocca il cerchio accanto a un nome per caricare la sua foto e inquadrare la testa. Poi premi <b>Pubblica le foto</b>: finiscono sul sito e tutti le vedono sulla ruota e nel risultato finale.</p>
+    <ul class="phl" id="phl"></ul>
+    <details class="tokd" id="tokd">
+      <summary>Chiave GitHub (serve una volta sola)</summary>
+      <ol class="hint" style="padding-left:18px;margin:8px 0">
+        <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--gold)">github.com/settings/personal-access-tokens/new</a></li>
+        <li>Dai un nome, in <b>Repository access</b> scegli <b>Only select repositories</b> → <b>crossover-italia-edition</b></li>
+        <li>In <b>Permissions → Repository permissions</b> metti <b>Contents</b> su <b>Read and write</b></li>
+        <li>Premi <b>Generate token</b>, copia la chiave e incollala qui</li>
+      </ol>
+      <input type="password" id="tok" placeholder="github_pat_…" autocomplete="off" aria-label="Chiave GitHub">
+      <p class="hint" style="margin-top:6px">Resta salvata solo su questo telefono.</p>
+    </details>
+    <button class="sec" id="pub" type="button" style="width:100%;margin-top:12px">Pubblica le foto</button>
+    <p class="hint" id="pubMsg" role="status" style="margin:8px 0 0"></p>
+  </section>
+
   <section class="panel">
     <h2>Coppie da evitare</h2>
     <p class="hint">Facoltativo: chi non deve pescare chi (es. fidanzati). Vale nei due sensi.</p>
@@ -194,6 +225,17 @@ input[type=text],input[type=date],select{width:100%;min-height:46px;border:1px s
 .peek summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;padding:10px;background:rgba(0,0,0,.25);color:var(--ink);font:14px/1.4 Outfit,sans-serif}
 </style>
+<div class="overlay" id="cropBox" role="dialog" aria-modal="true" aria-labelledby="cropT">
+  <div class="cropper">
+    <h2 id="cropT">Inquadra la testa</h2>
+    <canvas id="cropCv" width="600" height="600"></canvas>
+    <input type="range" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+    <p class="hint" style="margin:0 0 12px">Trascina la foto e usa lo zoom finché il viso riempie il cerchio.</p>
+    <div class="actions"><button class="ghost" id="cropCancel" type="button">Annulla</button><button class="pri" id="cropOk" type="button">Usa questa foto</button></div>
+  </div>
+</div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+
 <main class="wrap hidden" id="out">
   <section class="panel">
     <h2>Estrazione fatta!</h2>
@@ -238,14 +280,19 @@ function dec(h){
 }
 function fmtDate(d){ if(!d) return ""; const [y,m,g]=d.split("-").map(Number); return new Date(y,m-1,g).toLocaleDateString("it-IT",{day:"numeric",month:"long"}) }
 
+let PV = 0;
+const local = st.get("ss-photos") || {}, pub = st.get("ss-pub") || {};
 function loadPhoto(name){
+  const k = slug(name);
+  if(local[k]){ photos[name] = local[k]; return Promise.resolve(local[k]) }
   if(name in photos) return Promise.resolve(photos[name]);
   return new Promise(res => {
     const im = new Image();
-    const tryExt = ["jpg","png","jpeg","webp"]; let k = 0;
+    const tryExt = ["jpg","png","jpeg","webp"]; let i = 0;
+    const url = e => `foto/${k}.${e}${PV ? "?v="+PV : ""}`;
     im.onload = () => { photos[name] = im.src; res(im.src) };
-    im.onerror = () => { if(++k < tryExt.length) im.src = `foto/${slug(name)}.${tryExt[k]}`; else { photos[name] = null; res(null) } };
-    im.src = `foto/${slug(name)}.${tryExt[0]}`;
+    im.onerror = () => { if(++i < tryExt.length) im.src = url(tryExt[i]); else { photos[name] = null; res(null) } };
+    im.src = url(tryExt[0]);
   });
 }
 const loadAll = names => Promise.all(names.map(loadPhoto));
@@ -413,8 +460,76 @@ function render(){
   excl = excl.filter(([a,b]) => people.includes(a) && people.includes(b));
   $("excl").innerHTML = excl.map(([a,b],i)=>`<li class="solo">${esc(a)} ↔ ${esc(b)}<button type="button" data-rx="${i}" aria-label="Rimuovi esclusione">✕</button></li>`).join("");
   $("prev").innerHTML = wheelSVG(people.length ? people : ["Babbo","Renna","Elfo","Pupazzo"]);
+  $("phl").innerHTML = people.length ? people.map((p,i) => { const k = slug(p), ph = photos[p];
+    const stt = local[k] ? (pub[k] ? `<span class="st ok">Pubblicata</span>` : `<span class="st">Da pubblicare</span>`) : (ph ? `<span class="st ok">Sul sito</span>` : `<span class="st">Nessuna foto</span>`);
+    return `<li><button type="button" data-ph="${i}" class="${ph?"has":""}" style="${ph?`background-image:url('${esc(ph)}')`:""}" aria-label="Foto di ${esc(p)}">${ph?"":"+"}</button>${esc(p)}${stt}</li>` }).join("")
+    : `<li class="hint" style="grid-column:1/-1;text-align:left;white-space:normal">Aggiungi prima i partecipanti.</li>`;
   save();
 }
+
+/* ---------- foto: ritaglio ---------- */
+let cropFor = null, cimg = null, cz = 1, cx = 0, cy = 0, base = 1;
+const cv = $("cropCv"), cc = cv.getContext("2d");
+function drawCrop(out){
+  const c = out || cv, x = c.getContext("2d"), S = c.width, f = S/600, s = base*cz*f;
+  x.fillStyle = "#000"; x.fillRect(0,0,S,S);
+  x.drawImage(cimg, S/2 + cx*f - cimg.width*s/2, S/2 + cy*f - cimg.height*s/2, cimg.width*s, cimg.height*s);
+  if(!out){ x.fillStyle = "rgba(0,0,0,.55)"; x.beginPath(); x.rect(0,0,S,S); x.moveTo(S/2+S*.46,S/2); x.arc(S/2,S/2,S*.46,0,Math.PI*2,true); x.fill("evenodd");
+    x.strokeStyle = "#f2c14e"; x.lineWidth = 5; x.beginPath(); x.arc(S/2,S/2,S*.46,0,7); x.stroke() }
+}
+$("phl").addEventListener("click", e => { const i = e.target.closest("[data-ph]")?.dataset.ph; if(i==null) return; cropFor = people[+i]; $("fileIn").value = ""; $("fileIn").click() });
+$("fileIn").addEventListener("change", () => {
+  const f = $("fileIn").files[0]; if(!f) return;
+  const u = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { cimg = im; base = 600/Math.min(im.width, im.height); cz = 1; cx = 0; cy = 0; $("zoom").value = 1; drawCrop(); $("cropBox").classList.add("on") };
+  im.onerror = () => { $("pubMsg").textContent = "Non riesco ad aprire questa immagine: prova con una foto JPG o PNG." };
+  im.src = u;
+});
+$("zoom").addEventListener("input", () => { cz = +$("zoom").value; drawCrop() });
+{ let drag = null;
+  cv.addEventListener("pointerdown", e => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId) });
+  cv.addEventListener("pointermove", e => { if(!drag) return; const r = 600/cv.getBoundingClientRect().width;
+    cx += (e.clientX-drag[0])*r; cy += (e.clientY-drag[1])*r; drag = [e.clientX, e.clientY]; drawCrop() });
+  cv.addEventListener("pointerup", () => drag = null); cv.addEventListener("pointercancel", () => drag = null);
+  cv.addEventListener("wheel", e => { e.preventDefault(); cz = Math.min(4, Math.max(1, cz - e.deltaY*.002)); $("zoom").value = cz; drawCrop() }, {passive:false});
+}
+$("cropCancel").addEventListener("click", () => $("cropBox").classList.remove("on"));
+$("cropOk").addEventListener("click", () => {
+  const o = document.createElement("canvas"); o.width = o.height = 320; drawCrop(o);
+  const k = slug(cropFor), data = o.toDataURL("image/jpeg", .85);
+  local[k] = data; photos[cropFor] = data; delete pub[k];
+  st.set("ss-photos", local); st.set("ss-pub", pub);
+  $("cropBox").classList.remove("on"); $("pubMsg").textContent = "Foto pronta. Ricordati di premere Pubblica le foto."; render();
+});
+
+/* ---------- foto: pubblicazione su GitHub ---------- */
+function repoInfo(){
+  const host = location.hostname.match(/^([^.]+)\.github\.io$/), seg = location.pathname.split("/").filter(Boolean)[0];
+  return host && seg ? [host[1], seg] : ["montekairossb-svg", "crossover-italia-edition"];
+}
+$("tok").value = st.get("ss-tok") || "";
+$("pub").addEventListener("click", async () => {
+  const todo = people.map(slug).filter(k => local[k] && !pub[k]), msg = $("pubMsg");
+  if(!todo.length){ msg.textContent = "Nessuna foto nuova da pubblicare."; return }
+  const tok = $("tok").value.trim();
+  if(!tok){ $("tokd").open = true; msg.textContent = "Serve la chiave GitHub: segui i passaggi qui sopra."; $("tok").focus(); return }
+  st.set("ss-tok", tok);
+  const [owner, repo] = repoInfo(), H = {Authorization:`Bearer ${tok}`, Accept:"application/vnd.github+json"};
+  $("pub").disabled = true; let ok = 0, fail = "";
+  for(const k of todo){
+    msg.textContent = `Pubblico ${ok+1} di ${todo.length}…`;
+    const api = `https://api.github.com/repos/${owner}/${repo}/contents/foto/${k}.jpg`;
+    try{
+      let sha; const g = await fetch(api+"?ref=main", {headers:H, cache:"no-store"}); if(g.ok) sha = (await g.json()).sha;
+      const r = await fetch(api, {method:"PUT", headers:H, body:JSON.stringify({message:`Foto ${k}`, content:local[k].split(",")[1], sha, branch:"main"})});
+      if(r.ok){ pub[k] = 1; ok++ } else { fail = r.status === 401 || r.status === 403 || r.status === 404 ? "la chiave non è valida o non ha il permesso Contents in scrittura su questo repository" : `errore ${r.status}`; break }
+    }catch(e){ fail = "connessione non riuscita"; break }
+  }
+  st.set("ss-pub", pub);
+  if(ok){ PV = Date.now(); st.set("ss-v", PV) }
+  $("pub").disabled = false; render();
+  msg.textContent = fail ? `Pubblicate ${ok} foto, poi si è fermato: ${fail}.` : `Fatto: ${ok} foto pubblicate. Il sito le mostra a tutti entro un paio di minuti; fai l'estrazione dopo averle pubblicate.`;
+});
 const refresh = () => loadAll(people).then(render);
 
 $("addForm").addEventListener("submit", e => {
@@ -432,7 +547,7 @@ $("exAdd").addEventListener("click", () => { const a = $("exA").value, b = $("ex
 function blocked(a,b){ return a===b || excl.some(([x,y]) => (x===a&&y===b)||(x===b&&y===a)) }
 function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1); [a[i],a[j]]=[a[j],a[i]] } return a }
 function drawPairs(){ for(let t=0;t<20000;t++){ const r = shuffle(people); if(people.every((p,i)=>!blocked(p,r[i]))) return people.map((p,i)=>[p,r[i]]) } return null }
-function linkFor(f,t){ return location.href.split("#")[0] + "#" + enc({f, t, p:people.filter(x=>x!==f), e:$("ev").value.trim(), b:$("bud").value.trim(), d:$("dt").value}) }
+function linkFor(f,t){ return location.href.split("#")[0] + "#" + enc({f, t, p:people.filter(x=>x!==f), v:PV, e:$("ev").value.trim(), b:$("bud").value.trim(), d:$("dt").value}) }
 function msgFor(f,t){ const ev = $("ev").value.trim() || "Crossover Italia Edition";
   return `Ciao ${f}! 🎡 È il momento del regalo segreto "${ev}". Apri il tuo link, gira la ruota e scopri a chi farai il regalo (non aprire quelli degli altri!): ${linkFor(f,t)}` }
 
@@ -474,6 +589,8 @@ function route(){
     if(!pool.includes(d.t)) pool.push(d.t);
     pool = shuffle(pool);
     cur = {...d, pool};
+    if(d.v) PV = d.v;
+    pool.forEach(n => { if(!local[slug(n)]) delete photos[n] });
     const f = []; if(d.b) f.push(`Budget: ${d.b}`); if(d.d) f.push(`Scambio: ${fmtDate(d.d)}`);
     $("facts").innerHTML = f.map(x=>`<span>${esc(x)}</span>`).join("");
     $("wheel").innerHTML = wheelSVG(pool); bulbs();
@@ -485,6 +602,7 @@ function route(){
 }
 const s = st.get("ss-state");
 if(s){ people = s.people||[]; excl = s.excl||[]; $("ev").value = s.ev||""; $("bud").value = s.bud||""; $("dt").value = s.dt||"" }
+PV = st.get("ss-v") || 0;
 render(); refresh(); route();
 addEventListener("hashchange", route);
 addEventListener("resize", () => { if(!$("mine").classList.contains("hidden")) bulbs() });
